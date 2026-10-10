@@ -1,0 +1,77 @@
+# ARC122 – Analyze Images with the Cloud Vision API: Challenge Lab
+
+Paste each block into Cloud Shell. Use the copy button.
+
+## 1. Task 1: API key (console)
+
+APIs & Services > Credentials > Create credentials > API key. If it asks you to pick an API, choose Cloud Vision API.
+
+Then in Cloud Shell, save the key, find the image and make it public:
+
+```bash
+
+gcloud services api-keys list --format="value(name)" --limit=1 > ~/keyname
+gcloud services api-keys get-key-string `cat ~/keyname` --format="value(keyString)" > ~/apikey
+export API_KEY=`cat ~/apikey`
+echo `gcloud config get-value project`-bucket > ~/bucket
+gcloud storage ls gs://`cat ~/bucket` | head -1 > ~/img
+gcloud storage objects update `cat ~/img` --add-acl-grant=entity=allUsers,role=READER || gcloud storage buckets add-iam-policy-binding gs://`cat ~/bucket` --member=allUsers --role=roles/storage.objectViewer
+cat ~/apikey ~/bucket ~/img
+
+```
+
+Expect a key starting with AIza, the bucket name, and a gs:// path to the image.
+
+Check my progress: Create an API key
+
+## 2. Task 2 and 3: text detection
+
+```bash
+
+cd ~
+cat > request.json <<EOF
+{
+  "requests": [
+      {
+        "image": {
+          "source": {
+              "gcsImageUri": "`cat ~/img`"
+          }
+        },
+        "features": [
+          {
+            "type": "TEXT_DETECTION",
+            "maxResults": 10
+          }
+        ]
+      }
+  ]
+}
+EOF
+cat request.json
+curl -s -X POST -H "Content-Type: application/json" --data-binary @request.json "https://vision.googleapis.com/v1/images:annotate?key=`cat ~/apikey`" -o text-response.json
+head -c 400 text-response.json; echo
+gcloud storage cp text-response.json gs://`cat ~/bucket`
+
+```
+
+Expect textAnnotations, not an error.
+
+Check my progress: Analyze the image with the Cloud Vision API (text)
+
+## 3. Task 3: landmark detection
+
+```bash
+
+cd ~
+sed -i "s/TEXT_DETECTION/LANDMARK_DETECTION/" request.json
+grep type request.json
+curl -s -X POST -H "Content-Type: application/json" --data-binary @request.json "https://vision.googleapis.com/v1/images:annotate?key=`cat ~/apikey`" -o landmark-response.json
+head -c 400 landmark-response.json; echo
+gcloud storage cp landmark-response.json gs://`cat ~/bucket`
+
+```
+
+Expect landmarkAnnotations, not an error.
+
+Check my progress: Analyze the image with the Cloud Vision API (landmark)
